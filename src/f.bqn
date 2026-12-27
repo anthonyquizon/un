@@ -1,5 +1,5 @@
-# F is a modified copy of src/f.bqn from https://github.com/mlochbaum/BQN
-# The following license applies to F, and to the vm.inst table above:
+# Modified copy of src/f.bqn from https://github.com/mlochbaum/BQN (commit 0158e6f)
+# Changes are marked with "un:"
 #
 # ISC License
 #
@@ -18,10 +18,8 @@
 # OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 # Format an array to a string including newlines
-
 {
   ⟨Type,Decomp,FF,FN⟩←𝕩
-  ReprAtom ← <⟜@◶⟨@⊸≠◶⟨"@","'"⊸(∾∾⊣)⟩,FN⟩
 
   # Vertical padding for arrays of rank greater than 2
   PadCount ← {
@@ -32,7 +30,7 @@
   }
   PadV ← {
     # Leading shape and padding count
-    p ← PadCount 1 ⌈ ls ← ¯1↓≢𝕩
+    p ← 1⌊PadCount 1 ⌈ ls ← ¯1↓≢𝕩  # un: at most one blank line
     # If 𝕩 has cells, pad by selection; if it's empty, there are only
     # pads but selection would try to get cells (1⌈ above), so overtake.
     Pad ← {(»⊸<⊸×/0∾1+𝕨) ⊏ ' '¨∘⊏⊸∾𝕩}
@@ -61,19 +59,27 @@
     '┐'⌾(0‿¯1⊸⊑) 2 Enframe 1 PadH ' '¨𝕩
   }‿{
     ≍(1<≠)◶⟨"⟨⟩",'↕'⌾⊑·∾·"‿"⊸∾¨FN¨⟩≢𝕩
-  })
+  })∘⊢
+  
+  AlignNums ← {
+    SameExp ← ⊣`⊸≡∘⥊ (∨`'e'⊸=)⊸/¨
+    FrontPad ← ⌈´∘⥊⊸- ⊑∘⊐⟜'.'¨
+    Wid ← SameExp◶⟨(⌈´∘⥊⊣¨⊢)≠¨, ≠¨+FrontPad⟩ ⊏¨
+    ⍉ -∘Wid˘⊸(↑˘¨)⌾(𝕨⊸/) ⍉⁼𝕩
+  }
 
-  _paddingJoin ← {  # 𝕗 is 1 to left align and ¯1 to right align
+  PaddingJoin ← {
     s ← ≢¨ 𝕩
     w ← (0<=)◶⟨⥊,⌈˝⍟(=-1˙)⟩1⊑¨s
     h ← ⌈˝⎉1⍟(0<=) ⊑¨s
-    o ← <∘∾⎉2 ≍⍟(0⌈2-=) (h ⋈⌜ 𝕗×w¬(-𝕗×≠w)↑1) ↑¨ 𝕩
+    o ← <∘∾⎉2 ≍⍟(0⌈2-=) (h ⋈⌜ w) ↑¨ 𝕩  # un: no gap between columns
     2 PadH (1⊸⌽⊸≡⥊h)◶⟨PadVMixed,PadV∘>⟩ o
   }
 
-  _fmtMixedP ← {
+  FmtNonEmpty ← {
     r ← =𝕩
-    Join ← r Enframe 𝕗 _paddingJoin
+    n ← (1<=)◶⟨↕0, ∧˝⍟(=-1˙) 1=Type¨⟩ 𝕩  # Numeric columns
+    Join ← r Enframe · PaddingJoin n⊸AlignNums⍟(0<+´n)
     𝕨 (∨´<⟜∞)◶(Join <⊸(Fmt¨))‿{
       p ← ⟨r>1,2⟩  # Outer padding
       o ← ¯1((0+⌜´(1(1+×)`⊢)⌾⌽×↕¨)∘↓⋈⌜2×↕∘⊑)≢𝕩  # Offset
@@ -82,56 +88,45 @@
       Join f
     } 𝕩
   }
-  FmtMixed ← 1 _fmtMixedP
 
-  FmtSimple ← (≠(0⊸<+≤)+´)∘(⥊<@˙)∘⊢◶{ # Depth 1
-    # All characters
+  # Substitute control characters with control pictures
+  Ctrl ← (@+32)⊸> ⋄ del ← @+127
+  CSub ← ⊢ + (('␡'-del)×del⊸=) + ('␀'-@)×Ctrl
+
+  FmtCharArr ← {
     r ← =𝕩 ⋄ 𝕩 ↩ ><¨0↓𝕩  # Ensure rank>0 and ' ' for fill
     k ← ∞⍟(0⊸=) -≠ c ← ¯1↓≢𝕩
     q ← "'"""⊑˜0<r
-    # Escape quotes in strings (rank 1) and substitute control chars
-    # with control pictures for other ranks.
-    CSub ← { 𝕩 + (𝕩(=×'␡'-⊢)@+127) + ('␀'-@)×𝕩<@+32 }
-    𝕩 ↩ (1≠r)◶⟨(1+q=⊢)⊸/,Csub⟩ 𝕩
+    𝕩 ↩ (1+q=⊢)⊸/⍟(1=r) CSub 𝕩  # Escape quotes only in strings (rank 1)
     (r Enframe 1 PadH PadV)⍟(1≠r) ≍ (q⌾⊑c⥊(¯1⊑1∾c)↑'·') ∾⎉k 𝕩 ∾⎉k c-⊸↑q
-  }‿{
-    # Not homogeneous, or empty
-    (∨´0=≢)◶⟨𝕨⊸FmtMixed,FmtEmpty⟩ 𝕩
-  }‿{
-    # All numbers
-    𝕨 ¯1 _fmtMixedP 𝕩
   }
 
+  FmtArr ← (0<≠)◶⟨2,∧´2=Type¨⟩∘⥊∘⊢◶FmtNonEmpty‿FmtCharArr‿FmtEmpty
+
   # Format data type
-  FmtDat ← (2⌊≡∘⊢)◶⟨
-    ≍ ReprAtom∘⊢
-    (∨´∘⥊3≤Type⌜∘⊢)◶FmtSimple‿FmtMixed
-    FmtMixed
-  ⟩
+  FmtDat ← (2⌊Type∘⊢)◶⟨FmtArr, ≍ FN∘⊢, ≍ @⊸≠◶⟨"@","'"(∾∾⊣)CSub⟩⟩
 
   # Word-forming characters need to be separated by spaces
   IsWordChar ← ∊⟜(∧"¯π∞_") ∨ (⥊∧"0AaÀàØø"+0≍˘10∾2/26‿23‿7)⊸(2|⍋)
 
-  # Format part of a compound operation; return precedence‿string
-  Paren ← "("∾∾⟜")"
+  # Format non-data, returning precedence‿string
+  Paren ← {("("∾∾⟜")")⍟(𝕨≤⊑𝕩) 1⊑𝕩}
   _dispOp_ ← {
-    FmtComp ← Type (3≤⊣)◶⟨0⋈·𝔽⊢, 𝕊⟩ ⊢
-    k ← ⊑ d ← Decomp 𝕩
+    Sub ← (3≤Type)◶𝔽‿𝕊
+    Compound ← {
+      f ← (3>·Type ⊢´∘𝕩)⍟⊢ t ← 2≤𝕨
+      c ← ((2⌊𝕨) + (↕=t×f+-⟜1) ≠𝕩) Paren⟜Sub¨ 𝕩
+      s ← 0 ∾ ∧˝IsWordChar ¯1‿0⊑¨(≠¬2˙)⊸↕c
+      ∾⟜"{𝔽}"⍟f ∾ s ↑⟜" "⊸∾¨⍟(∨´⊣) c
+    }
+    k ← ⊑ d ← Decomp 𝕩 ⋄ 𝔾⍟(1=|k) 𝕩
     p ← k ⊑ "00321111"-'0'
-    JW ← ∾ (∧˝∘IsWordChar (⊢´¨¯1⊸↓)≍(⊣´¨1⊸↓)) 0⊸∾⊸(↑⟜" "⊸∾¨)⍟(∨´⊣) ⊢
-    FromComp ← JW (⌽⍟(p>1)·-0=↕∘≠) (+⟜⊑Paren∘⊢⍟((2⌊p)≤⊣)1⊸⊑)⟜FmtComp¨ ⊢
-    s ← (2⌊|k)◶⟨⥊∘FF𝕩˙,𝕨𝔾⊢,FromComp⟩ 1↓d
-    s ↩ ∾⟜"{𝔽}"⍟(3>·Type ¯1⊑d˙)⍟(2≤p) s
-    p‿s
+    ⟨p, (2≤k)◶⟨⥊FF, p Compound 1↓d˙⟩ 𝕩⟩
   }
-  arr ← "*array*"
-  FmtOp ← ≍1⊑ (1=≠)◶⟨arr,⊏⟩∘(∞‿∞⊸FmtDat) _dispOp_ (=⟜2◶⟨FF⊑∘⊢,arr⟩)
+  FmtOp ← ≍1⊑ (0⋈·(1=≠)◶⟨"*array*",⊏⟩∞‿∞⊸FmtDat) _dispOp_ ⊢
 
   # Format any value to character matrix
-  Fmt ← {
-    t ← Type𝕩
-    𝕨 (3≤t)◶⟨FmtDat,t⊸FmtOp⟩ 𝕩
-  }
+  Fmt ← (3≤Type∘⊢)◶FmtDat‿FmtOp
   Trunc ← {
     c ← 𝕨<s←≢ f ← 𝕩
     𝕨 {l←c-˜𝕨⌊s ⋄ ls←⋈⌜´l∾⟜(⥊⟜1)¨c ⋄ ∾ ls ⥊¨ (l↑f)⌾⊑ '…'¨ ls}⍟(∨´c) f
@@ -143,16 +138,22 @@
   }
 
   # Represent as string
-  RR ← {Repr𝕩}
-  ReprList ← (0<≠)◶⟨"⟨⟩",(⌈´(2‿1‿0»7⥊2)⊏˜Type⌜)◶⟨
-    '"' (⊣∾((1+=)/⊢)∾⊣) ⊢
-    (1<≠)◶⟨"⟨"∾"⟩"«∾,1↓∾⟩("‿"∾ReprAtom)¨
-    "⟨"∾"⟩"«·∾(","∾RR)¨
+  RP ← {RPrec𝕩} ⋄ RR ← {Repr𝕩}
+  CD ← Ctrl ∨ del⊸=
+  Brak ← "⟨"∾"⟩"«·∾(","∾RR)¨
+  _strand ← {1↓·∾("‿"∾𝔽)¨} ⋄ Nats ← FN _strand
+  ReprList ← (0<≠)◶⟨0‿"⟨⟩",(⌈´(2‿1‿0»7⥊2)⊏˜Type⌜)◶⟨
+    ∧´∘CD◶⟨0⋈'"'⊸(⊣∾((1+=)/⊢)∾⊣), 2⋈"@+"∾·Nats-⟜@⟩
+    0⋈(1<≠)◶⟨Brak, (1 Paren RP)_strand⟩
+    0⋈Brak
   ⟩⟩
-  ReprArr ← (2⌊=)◶⟨Paren"<"∾RR∘⊑,ReprList,Paren≢∾⟜"⥊"⊸∾○ReprList⥊⟩
-  ReprDat ← (0=Type)◶⟨ReprAtom,ReprArr⟩
-  ReprOp ← 1⊑ RR _dispOp_ (!"Can't represent "∾"block"‿"namespace"⊑˜6=⊣)
-  Repr ← Type (3≤⊣)◶⟨ReprDat⊢,ReprOp⟩ ⊢
+  ReprArr ← (2⌊=)◶⟨2⋈"<"∾RR∘⊑, ReprList, 2⋈Nats∘≢∾⟜"⥊"⊸∾1⊑ReprList∘⥊⟩
+  ReprNum ← =˜◶⟨2‿"0÷0", 0⋈FN⟩
+  ReprCtrl ← @⊸<◶⟨0‿"@", 2⋈"@+"∾·FN-⟜@⟩
+  ReprChar ← CD◶⟨0⋈"'"(∾∾⊣)⊢, ReprCtrl⟩
+  ReprOp ← RP _dispOp_ (!"Can't represent "∾"block"‿"namespace"⊑˜6=Type)
+  RPrec ← (3⌊Type)◶ReprArr‿ReprNum‿ReprChar‿ReprOp
+  Repr ← 1 ⊑ RPrec∘⊢
 
   # Convert Fmt from matrix to string
   ⟨¯1↓·⥊ ∾⟜(@+10)˘∘FmtW, Repr⟩
