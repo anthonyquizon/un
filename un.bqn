@@ -1,7 +1,7 @@
 #!/usr/bin/env bqn
 
-⟨F,vm,code⟩←•Import "src/util.bqn"
-⟨rs,shade,red,blue,grey,Gradient⟩←code
+⟨F,vm,code⟩←•Import "src/f.bqn"
+⟨rs,shade,red,blue,grey,Gradient⟩←•Import "src/t.bqn"
 e←@+27 ⋄ fr←1÷30 ⋄ nl←@+10                                        # fr: frames per second
 
 # BQN primitive glyphs: functions, 1-modifiers, 2-modifiers
