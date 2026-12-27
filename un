@@ -12,8 +12,6 @@ un="$(dirname "$0")/un.bqn"; bqn=${BQN:-../CBQN/BQN}
 trap 'trap - TERM; stty sane; kill 0' EXIT   
 while sleep .1; do 
     find . -name '*.bqn' | entr -dnr "$bqn" "$un" -record "$@";
-# done >.un 2>&1 &
-done &
+done >.out 2>&1 &
 
-# "$bqn" "$un" -replay "$@"
-# wait
+"$bqn" "$un" -replay "$@"

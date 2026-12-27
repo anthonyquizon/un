@@ -1,68 +1,25 @@
+# F is a modified copy of src/f.bqn from https://github.com/mlochbaum/BQN
+# The following license applies to F, and to the vm.inst table above:
+#
+# ISC License
+#
+# Copyright (c) 2020, Marshall Lochbaum <mwlochbaum@gmail.com>
+#
+# Permission to use, copy, modify, and/or distribute this software for any
+# purpose with or without fee is hereby granted, provided that the above
+# copyright notice and this permission notice appear in all copies.
+#
+# THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+# WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+# MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+# ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+# WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+# ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+# OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 # Format an array to a string including newlines
 
-vm⇐{
-  inst ⇐ (⊏/¨1⊸↓)'0'-˜⟨                                                 # For each instruction, number of:
-    "11411311121111111315114131131111=111"                                  # Codes until next opcode
-    "111000111100000000002221100000000111"                                  # Arguments
-    "000111////23232303230000011022232111"                                  # Stack values consumed
-    "111000111111111101111111101101111111"                                  # Stack values output
-    "000000000011111101010000000000010000"                                  # Position determiner
-    ⟩
-}
-
-code⇐{
-  all   ⇐ @+9600+↕32                                                        # "▀▁▂▃▄▅▆▇█▉▊▋▌▍▎▏▐░▒▓▔▕▖▗▘▙▚▛▜▝▞▟"
-  lower ⇐ @+9600+1+↕8                                                       # "▁▂▃▄▅▆▇█"  ⅛ → full height (bars, sparklines)
-  left  ⇐ @+9608+↕8                                                         # "█▉▊▋▌▍▎▏"  full → ⅛ width (horizontal bars)
-  shade ⇐ " ░▒▓█"                                                           # empty → full shading
-  quads ⇐ " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"                                                # quadrants indexed by 4-bit mask (TL=1 TR=2 BL=4 BR=8)
-
-  # Quadrant char from booleans tl‿tr‿bl‿br
-  Quad ⇐ { quads⊑˜+´1‿2‿4‿8×𝕩 }
-
-  # ANSI SGR escapes
-  e     ⇐ @+27
-  Sgr   ⇐ { e∾"["∾(1↓∾";"⊸∾¨•Fmt¨𝕩)∾"m" }                                   # Sgr ⟨codes…⟩
-  Fg    ⇐ Sgr 38‿2∾⊢                                                        # truecolor foreground: Fg r‿g‿b
-  Bg    ⇐ Sgr 48‿2∾⊢                                                        # truecolor background: Bg r‿g‿b
-  Fg256 ⇐ Sgr 38‿5∾⊢                                                        # 256-colour fg: 232–255 grey ramp, 16–231 6×6×6 cube
-  Bg256 ⇐ Sgr 48‿5∾⊢
-  rs    ⇐ Sgr ⟨0⟩                                                           # reset
-  Half ⇐ { (Fg 𝕨)∾(Bg 𝕩)∾"▀" }                                              # Two vertical pixels in one cell: top Half bot (both r‿g‿b)
-  Hue ⇐ { ⌊255×0⌈1⌊1-˜|3-˜6|0‿4‿2+6×𝕩 }                                     # Hue in [0,1) → r‿g‿b (full saturation and value)
-  Gradient ⇐ { a‿b𝕊n: rs∾˜{(Fg ⌊a+𝕩×b-a)∾"█"}¨(↕n)÷1⌈n-1 }                  # a‿b Gradient n: n full blocks linearly interpolated from colour a to b
-  Spectrum ⇐ { rs∾˜∾{(Hue 𝕩)Half Hue 1|𝕩+0.5}¨(↕𝕩)÷𝕩 }                      # Spectrum n: rainbow of n half-block cells (hue on top, shifted hue below)
-
-  black     ⇐ 0‿0‿0
-  white     ⇐ 255‿255‿255
-  grey      ⇐ 128‿128‿128
-  darkGrey  ⇐ 64‿64‿64
-  lightGrey ⇐ 192‿192‿192
-  red       ⇐ 255‿0‿0
-  darkRed   ⇐ 128‿0‿0
-  green     ⇐ 0‿255‿0
-  darkGreen ⇐ 0‿128‿0
-  blue      ⇐ 0‿0‿255
-  navy      ⇐ 0‿0‿128
-  yellow    ⇐ 255‿255‿0
-  cyan      ⇐ 0‿255‿255
-  teal      ⇐ 0‿128‿128
-  magenta   ⇐ 255‿0‿255
-  purple    ⇐ 128‿0‿128
-  orange    ⇐ 255‿165‿0
-  pink      ⇐ 255‿192‿203
-  brown     ⇐ 139‿69‿19
-  gold      ⇐ 255‿215‿0
-  violet    ⇐ 148‿0‿211
-  skyBlue   ⇐ 135‿206‿235
-  lime      ⇐ 50‿205‿50
-  olive     ⇐ 128‿128‿0
-
-  Cube ⇐ { 16++´36‿6‿1×𝕩 }
-}
-
-# modified copy from bqn src/f.bqn
-F⇐{
+{
   ⟨Type,Decomp,FF,FN⟩←𝕩
   ReprAtom ← <⟜@◶⟨@⊸≠◶⟨"@","'"⊸(∾∾⊣)⟩,FN⟩
 
@@ -75,10 +32,10 @@ F⇐{
   }
   PadV ← {
     # Leading shape and padding count
-    p ← 1⌊PadCount 1 ⌈ ls ← ¯1↓≢𝕩
+    p ← PadCount 1 ⌈ ls ← ¯1↓≢𝕩
     # If 𝕩 has cells, pad by selection; if it's empty, there are only
     # pads but selection would try to get cells (1⌈ above), so overtake.
-    Pad ← {(»⊸<⊸×/0∾1+𝕨) ⊏ ' '¨∘⊏⊸∾𝕩} # AQ: pad vertical
+    Pad ← {(»⊸<⊸×/0∾1+𝕨) ⊏ ' '¨∘⊏⊸∾𝕩}
     p (0<≠∘⊢)◶⟨+´⊸↑,Pad⟩ ((×´ls)∾¯1↑≢𝕩) ⥊ 𝕩
   }⍟(2 < =)
   PadVMixed ← {
@@ -108,16 +65,15 @@ F⇐{
 
   _paddingJoin ← {  # 𝕗 is 1 to left align and ¯1 to right align
     s ← ≢¨ 𝕩
-    w ← (0<=)◶⟨⥊,⌈˝⍟(=-1˙)⟩1⊑¨s 
+    w ← (0<=)◶⟨⥊,⌈˝⍟(=-1˙)⟩1⊑¨s
     h ← ⌈˝⎉1⍟(0<=) ⊑¨s
-    o ← <∘∾⎉2 ≍⍟(0⌈2-=) (h ⋈⌜ 𝕗×w) ↑¨ 𝕩
+    o ← <∘∾⎉2 ≍⍟(0⌈2-=) (h ⋈⌜ 𝕗×w¬(-𝕗×≠w)↑1) ↑¨ 𝕩
     2 PadH (1⊸⌽⊸≡⥊h)◶⟨PadVMixed,PadV∘>⟩ o
   }
 
   _fmtMixedP ← {
     r ← =𝕩
     Join ← r Enframe 𝕗 _paddingJoin
-
     𝕨 (∨´<⟜∞)◶(Join <⊸(Fmt¨))‿{
       p ← ⟨r>1,2⟩  # Outer padding
       o ← ¯1((0+⌜´(1(1+×)`⊢)⌾⌽×↕¨)∘↓⋈⌜2×↕∘⊑)≢𝕩  # Offset
@@ -195,7 +151,7 @@ F⇐{
   ⟩⟩
   ReprArr ← (2⌊=)◶⟨Paren"<"∾RR∘⊑,ReprList,Paren≢∾⟜"⥊"⊸∾○ReprList⥊⟩
   ReprDat ← (0=Type)◶⟨ReprAtom,ReprArr⟩
-  ReprOp ← 1⊑ RR _dispOp_ ("Can't represent block"!0˙)
+  ReprOp ← 1⊑ RR _dispOp_ (!"Can't represent "∾"block"‿"namespace"⊑˜6=⊣)
   Repr ← Type (3≤⊣)◶⟨ReprDat⊢,ReprOp⟩ ⊢
 
   # Convert Fmt from matrix to string

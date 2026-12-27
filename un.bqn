@@ -1,6 +1,6 @@
 #!/usr/bin/env bqn
 
-⟨F,vm,code⟩←•Import "util.bqn"
+⟨F,vm,code⟩←•Import "src/util.bqn"
 ⟨rs,shade,red,blue,grey,Gradient⟩←code
 e←@+27 ⋄ fr←1÷30 ⋄ nl←@+10                                        # fr: frames per second
 # BQN primitive glyphs: functions, 1-modifiers, 2-modifiers
@@ -9,6 +9,14 @@ gl←⟨
   "˙˜˘¨⌜⁼´˝`"
   "∘○⊸⟜⌾⊘◶⎉⚇⍟⎊"
 ⟩
+
+inst ⇐ (⊏/¨1⊸↓)'0'-˜⟨                                             # For each instruction, number of:
+  "11411311121111111315114131131111=111"                          # Codes until next opcode
+  "111000111100000000002221100000000111"                          # Arguments
+  "000111////23232303230000011022232111"                          # Stack values consumed
+  "111000111111111101111111101101111111"                          # Stack values output
+  "000000000011111101010000000000010000"                          # Position determiner
+  ⟩
 
 # max 
 Repr←{𝕊: ⋈𝕩⊑shade }
@@ -70,19 +78,6 @@ FmtStack ⟨
 #├─"b" F "baz"  → "d"
 #└─"b" F "baz"  → "d"
 
-
-Input⇐{
-   𝕊@:𝕊•term.CharN@
-;  𝕊𝕩:𝕩=e?𝕩∾e𝕊•term.CharN@
-;  𝕊𝕩:𝕩<@+128?⟨𝕩⟩
-;  𝕊𝕩:𝕩<@+224?•FromUTF8𝕩∾⟨•term.CharN@⟩
-;  𝕊𝕩:𝕩<@+240?•FromUTF8𝕩∾⟨•term.CharN@,•term.CharN@⟩
-;  𝕊𝕩:        •FromUTF8𝕩∾⟨•term.CharN@,•term.CharN@,•term.CharN@⟩
-; e𝕊0:@
-; e𝕊𝕩:⊑𝕩∊∾'~'∾+⟜(↕26)¨"Aa"?𝕩
-; e𝕊𝕩:𝕩⋄𝕩∾e𝕊•term.CharN@
-}
-
 Write←{
   •SHOW 𝕨
   𝕩
@@ -126,18 +121,40 @@ Postcompile←{
   ⟨bc, const, blk, bdy, s‿e, tok⟩
 }
 
-Replay←{𝕊:
-  •SHOW "replay!"
+Input⇐{
+   𝕊@:𝕊•term.CharN@
+;  𝕊𝕩:𝕩=e?𝕩∾e𝕊•term.CharN@
+;  𝕊𝕩:𝕩<@+128?⟨𝕩⟩
+;  𝕊𝕩:𝕩<@+224?•FromUTF8𝕩∾⟨•term.CharN@⟩
+;  𝕊𝕩:𝕩<@+240?•FromUTF8𝕩∾⟨•term.CharN@,•term.CharN@⟩
+;  𝕊𝕩:        •FromUTF8𝕩∾⟨•term.CharN@,•term.CharN@,•term.CharN@⟩
+; e𝕊0:@
+; e𝕊𝕩:⊑𝕩∊∾'~'∾+⟜(↕26)¨"Aa"?𝕩
+; e𝕊𝕩:𝕩⋄𝕩∾e𝕊•term.CharN@
+}
+
+Render←{
   𝕩
 }
 
-Record←{𝕊:
-  •SHOW "record!"∾𝕩
-  #re←•ReBQN {Postcompile⇐Postcompile}
-  #•state Re "•Import """∾𝕩∾""""
+Event←{
+ "a": •SHOW  "a" ⋄1
+#; 𝕩:𝕩≡e∾"[c"?•SHOW "woo" ⋄ •Exit 0
+; 𝕩:𝕩 ⋄ 1
 }
 
-{ ⟨"-replay"⟩: Replay@
-; ⟨"-record"⟩: Record "woo"
-; •SHOW "test"
+Replay←{𝕊:
+  # TODO FPS
+  {Render Event Input @ ⋄ 𝕩} •_while_ ⊢ 1
+}
+
+Record←{𝕊:
+  re←•ReBQN {Postcompile⇐Postcompile}
+  •state Re "•Import """∾𝕩∾""""
+}
+
+{⟨"-replay"⟩: Replay@
+;⟨"-record"⟩: Record 1↓•args
+; •OUT "TODO test"
 } 1↑•args
+
