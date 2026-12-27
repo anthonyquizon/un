@@ -3,12 +3,9 @@
 ⟨F,vm,code⟩←•Import "src/util.bqn"
 ⟨rs,shade,red,blue,grey,Gradient⟩←code
 e←@+27 ⋄ fr←1÷30 ⋄ nl←@+10                                        # fr: frames per second
+
 # BQN primitive glyphs: functions, 1-modifiers, 2-modifiers
-gl←⟨
-  "+-×÷⋆√⌊⌈|¬∧∨<>≠=≤≥≡≢⊣⊢⥊∾≍⋈↑↓↕«»⌽⍉/⍋⍒⊏⊑⊐⊒∊⍷⊔!"
-  "˙˜˘¨⌜⁼´˝`"
-  "∘○⊸⟜⌾⊘◶⎉⚇⍟⎊"
-⟩
+gl←⊑¨¨3↓•Type∘⊢´¨⊸⊔•primitives
 
 inst ⇐ (⊏/¨1⊸↓)'0'-˜⟨                                             # For each instruction, number of:
   "11411311121111111315114131131111=111"                          # Codes until next opcode
